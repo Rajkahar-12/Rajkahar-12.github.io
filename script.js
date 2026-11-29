@@ -2,10 +2,8 @@
    RAJ KAHAR — MOTION + UI
    ========================================================== */
 
-// Mark JS-enabled early so reveal CSS applies safely
 document.documentElement.classList.add("js");
 
-// Ink background is intentionally disabled to remove the "live" bg.
 const ENABLE_INK_BG = false;
 
 const hasAnime = typeof anime !== "undefined";
@@ -35,11 +33,249 @@ window.addEventListener("load", () => {
   }
 });
 
-// Safety: never leave preloader stuck
 setTimeout(() => {
   const p = document.getElementById("preloader");
   if (p && !p.classList.contains("hidden")) p.classList.add("hidden");
 }, 4000);
+
+/* ==========================================================
+   VARIABLE-FONT PRESSURE TEXT
+   Vanilla port of the "TextPressure" effect (ported originally
+   from https://codepen.io/JuanFuentes/full/rgXKGQ). Splits
+   "RAJ KAHAR." into letters and, every frame, sets each letter's
+   font-variation-settings (weight + width) based on how close
+   the cursor is — so the type itself swells instead of moving.
+   ========================================================== */
+const RIPPLE_LIFE = 1.3;
+const MAX_RIPPLES = 6;
+const WAVE_PERIOD = 3.2;
+
+const ptDist = (a, b) => {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  return Math.sqrt(dx * dx + dy * dy);
+};
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+class TextPressure {
+  constructor(el, options = {}) {
+    if (!el) return;
+    this.el = el;
+    this.spans = [];
+    this.mouse = { x: 0, y: 0 };
+    this.cursor = { x: 0, y: 0, seen: false };
+    this.ripples = [];
+    this.isVisible = true;
+    this.clock = 0;
+
+    this.opts = Object.assign({
+      radius: 0.5,       // fraction of title width used as influence radius
+      smoothing: 0.5,    // 0..1, higher = laggier follow
+      idle: "wave",       // "wave" | "none" — subtle motion before first interaction
+      idleSpeed: 1,
+      clickRipple: true,
+      minWeight: 200,
+      maxWeight: 900,
+      minWidth: 70,
+      maxWidth: 125,
+    }, options);
+
+    this.engage = this.opts.idle === "none" ? 1 : 0;
+
+    this.split();
+    this.bind();
+
+    const rect = this.el.getBoundingClientRect();
+    this.mouse.x = this.cursor.x = rect.left + rect.width / 2;
+    this.mouse.y = this.cursor.y = rect.top + rect.height / 2;
+
+    this._tick = this._tick.bind(this);
+    this.rafId = requestAnimationFrame(this._tick);
+  }
+
+  split() {
+    const raw = (this.el.textContent || "").trim();
+    if (!raw) return;
+    this.el.setAttribute("aria-label", raw);
+    this.el.textContent = "";
+
+    [...raw].forEach((ch) => {
+      if (ch === " ") {
+        const s = document.createElement("span");
+        s.className = "pressure-space";
+        s.innerHTML = "&nbsp;";
+        s.setAttribute("aria-hidden", "true");
+        this.el.appendChild(s);
+        return;
+      }
+      const s = document.createElement("span");
+      s.className = "pressure-letter" + (ch === "." ? " pressure-dot" : "");
+      s.textContent = ch;
+      s.setAttribute("aria-hidden", "true");
+      this.el.appendChild(s);
+      this.spans.push(s);
+    });
+  }
+
+  bind() {
+    const track = (x, y) => {
+      this.cursor.x = x;
+      this.cursor.y = y;
+      this.cursor.seen = true;
+    };
+    window.addEventListener("mousemove", (e) => track(e.clientX, e.clientY), { passive: true });
+    window.addEventListener("touchmove", (e) => {
+      if (e.touches && e.touches[0]) track(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener("mouseleave", () => { this.cursor.seen = false; });
+    window.addEventListener("blur", () => { this.cursor.seen = false; });
+
+    if (this.opts.clickRipple) {
+      this.el.addEventListener("pointerdown", (e) => {
+        this.ripples.push({ x: e.clientX, y: e.clientY, start: performance.now() });
+        if (this.ripples.length > MAX_RIPPLES) this.ripples.shift();
+      });
+    }
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => { this.isVisible = entry.isIntersecting; });
+      }, { rootMargin: "100px" });
+      io.observe(this.el);
+    }
+  }
+
+  getIdlePressure(position) {
+    const crest = 0.5 + 0.5 * Math.cos(Math.PI * 2 * (position - this.clock / WAVE_PERIOD));
+    return crest * crest;
+  }
+
+  getRipplePressure(point, now, span) {
+    const band = Math.max(span * 0.14, 32);
+    let total = 0;
+    for (const ripple of this.ripples) {
+      const age = (now - ripple.start) / 1000;
+      if (age <= 0 || age >= RIPPLE_LIFE) continue;
+      const offset = (ptDist(ripple, point) - age * span * 1.25) / band;
+      if (offset <= -1 || offset >= 1) continue;
+      const fade = 1 - age / RIPPLE_LIFE;
+      const swell = (1 - offset * offset) ** 2 * fade * fade * Math.min(1, age / 0.06);
+      total = 1 - (1 - total) * (1 - swell);
+    }
+    return total;
+  }
+
+  _tick(now) {
+    if (prefersReducedMotion || !this.isVisible) {
+      this.rafId = requestAnimationFrame(this._tick);
+      return;
+    }
+
+    const lag = 1000 * this.opts.smoothing * this.opts.smoothing;
+    const follow = lag > 1 ? 0.12 : 1;
+    this.mouse.x += (this.cursor.x - this.mouse.x) * follow;
+    this.mouse.y += (this.cursor.y - this.mouse.y) * follow;
+
+    const idleMode = this.opts.idle !== "none" ? this.opts.idle : "none";
+    const titleRect = this.el.getBoundingClientRect();
+    let present = 1;
+    if (idleMode !== "none") {
+      const inside =
+        this.cursor.x >= titleRect.left && this.cursor.x <= titleRect.right &&
+        this.cursor.y >= titleRect.top && this.cursor.y <= titleRect.bottom;
+      present = this.cursor.seen && inside ? 1 : 0;
+    }
+    this.engage += (present - this.engage) * 0.08;
+    const idling = idleMode !== "none" && this.engage < 0.98;
+    if (idling) this.clock += 0.016 * this.opts.idleSpeed;
+
+    while (this.ripples.length && now - this.ripples[0].start > RIPPLE_LIFE * 1000) this.ripples.shift();
+
+    const maxDist = Math.max(titleRect.width * this.opts.radius, 1);
+
+    this.spans.forEach((span) => {
+      const rect = span.getBoundingClientRect();
+      const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+
+      let pressure = clamp01(1 - ptDist(this.mouse, center) / maxDist);
+      if (idling) {
+        const position = (center.x - titleRect.left) / Math.max(titleRect.width, 1);
+        const resting = this.getIdlePressure(position);
+        pressure = resting + (pressure - resting) * this.engage;
+      }
+      if (this.ripples.length) {
+        const swell = this.getRipplePressure(center, now, titleRect.width);
+        pressure = 1 - (1 - pressure) * (1 - swell);
+      }
+
+      const wght = Math.floor(this.opts.minWeight + (this.opts.maxWeight - this.opts.minWeight) * pressure);
+      const wdth = Math.floor(this.opts.minWidth + (this.opts.maxWidth - this.opts.minWidth) * pressure);
+      span.style.fontVariationSettings = `'wght' ${wght}, 'wdth' ${wdth}`;
+    });
+
+    this.rafId = requestAnimationFrame(this._tick);
+  }
+}
+
+/* ==========================================================
+   SPOTLIGHT FOLLOWER (hero background)
+   ========================================================== */
+class Spotlight {
+  constructor(hero) {
+    if (!hero) return;
+    this.hero = hero;
+    this.x = 50;
+    this.y = 45;
+    this.tx = 50;
+    this.ty = 45;
+    this.hasMouse = false;
+
+    this.bind();
+    this._tick = this._tick.bind(this);
+    requestAnimationFrame(this._tick);
+  }
+
+  bind() {
+    window.addEventListener("mousemove", (e) => {
+      const rect = this.hero.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+      if (!this.hasMouse) {
+        this.x = x;
+        this.y = y;
+        this.hasMouse = true;
+      }
+      this.tx = x;
+      this.ty = y;
+    }, { passive: true });
+
+    window.addEventListener("touchmove", (e) => {
+      if (!e.touches || !e.touches[0]) return;
+      const rect = this.hero.getBoundingClientRect();
+      const x = ((e.touches[0].clientX - rect.left) / rect.width) * 100;
+      const y = ((e.touches[0].clientY - rect.top) / rect.height) * 100;
+      if (!this.hasMouse) {
+        this.x = x;
+        this.y = y;
+        this.hasMouse = true;
+      }
+      this.tx = x;
+      this.ty = y;
+    }, { passive: true });
+  }
+
+  _tick() {
+    if (prefersReducedMotion) {
+      requestAnimationFrame(this._tick);
+      return;
+    }
+    this.x += (this.tx - this.x) * 0.14;
+    this.y += (this.ty - this.y) * 0.14;
+    this.hero.style.setProperty("--spot-x", this.x + "%");
+    this.hero.style.setProperty("--spot-y", this.y + "%");
+    requestAnimationFrame(this._tick);
+  }
+}
 
 /* ---------------- DOM READY ---------------- */
 document.addEventListener("DOMContentLoaded", () => {
@@ -80,7 +316,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  /* -- Magnetic buttons (DISABLED ON MOBILE for performance) -- */
+  /* -- Magnetic buttons -- */
   if (hasAnime && !prefersReducedMotion && !isTouchDevice) {
     document.querySelectorAll(".magnetic").forEach(el => {
       el.addEventListener("mousemove", (e) => {
@@ -107,7 +343,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  /* -- Tilt cards + spotlight (DISABLED ON MOBILE) -- */
+  /* -- Hero title: variable-font pressure effect -- */
+  const bigName = document.getElementById("big-name");
+  if (bigName && !prefersReducedMotion) {
+    new TextPressure(bigName, {
+      radius: 0.6,
+      idle: "wave",
+    });
+  }
+
+  /* -- Hero spotlight -- */
+  const hero = document.querySelector(".hero");
+  if (hero && !prefersReducedMotion) {
+    new Spotlight(hero);
+  }
+
+  /* -- Tilt cards -- */
   if (!isTouchDevice) {
     document.querySelectorAll(".tilt-card").forEach(card => {
       card.addEventListener("mousemove", (e) => {
@@ -141,7 +392,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  /* -- Scroll reveal (CSS + IntersectionObserver) -- */
+  /* -- Scroll reveal -- */
   const revealEls = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && revealEls.length) {
     const io = new IntersectionObserver((entries) => {
@@ -170,7 +421,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 /* ==========================================================
-   KOKONUT UI INK BACKGROUND (kept, but unused)
+   KOKONUT UI INK BACKGROUND (kept, unused)
    ========================================================== */
 class InkBackgroundVanilla {
   constructor(canvas, options = {}) {
