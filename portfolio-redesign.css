@@ -1,5 +1,5 @@
 /* ==========================================================
-   RAJ KAHAR — PORTFOLIO (v2 — cleaned up)
+   RAJ KAHAR — PORTFOLIO (v3 — cleaned up + pressure hero)
    ========================================================== */
 
 :root {
@@ -50,7 +50,6 @@ body {
   position: relative;
 }
 
-/* Ink canvas hidden — keeps layout harmless, removes the “live” bg */
 #ink-canvas { display: none !important; }
 
 main, .site-header, .site-footer, #preloader { position: relative; z-index: 2; }
@@ -131,7 +130,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
 [data-theme="dark"] .loader-fill { background: var(--ink); }
 
 /* ==========================================================
-   HEADER — perfectly centered pill
+   HEADER
    ========================================================== */
 .site-header {
   position: fixed;
@@ -255,28 +254,50 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
 [data-theme="dark"] .theme-toggle .icon-sun { display: none; }
 [data-theme="dark"] .theme-toggle .icon-moon { display: block; }
 
-/* Menu Toggle Animations */
 .menu-toggle { display: none; flex-direction: column; gap: 4px; justify-content: center; align-items: center; }
 .menu-toggle span { display: block; width: 15px; height: 2px; background: var(--burgundy); transition: transform .3s ease, opacity .3s ease; }
 [data-theme="dark"] .menu-toggle span { background: var(--ink); }
-
-/* Turn hamburger into X when open */
-.menu-toggle[aria-expanded="true"] span:first-child {
-  transform: translateY(3px) rotate(45deg);
-}
-.menu-toggle[aria-expanded="true"] span:last-child {
-  transform: translateY(-3px) rotate(-45deg);
-}
+.menu-toggle[aria-expanded="true"] span:first-child { transform: translateY(3px) rotate(45deg); }
+.menu-toggle[aria-expanded="true"] span:last-child  { transform: translateY(-3px) rotate(-45deg); }
 
 /* ==========================================================
    HERO
    ========================================================== */
 .hero {
+  position: relative;
   padding-top: 160px;
   padding-bottom: 70px;
   display: flex; flex-direction: column; align-items: center; text-align: center;
+  isolation: isolate;
 }
-.hero-copy { max-width: 640px; display: flex; flex-direction: column; align-items: center; }
+
+/* Spotlight that follows cursor */
+.hero-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    620px circle at var(--spot-x, 50%) var(--spot-y, 45%),
+    rgba(156, 26, 36, 0.13),
+    transparent 62%
+  );
+  transition: opacity .3s ease;
+}
+[data-theme="dark"] .hero-spotlight {
+  background: radial-gradient(
+    620px circle at var(--spot-x, 50%) var(--spot-y, 45%),
+    rgba(255, 240, 220, 0.09),
+    transparent 62%
+  );
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 780px;
+  display: flex; flex-direction: column; align-items: center;
+}
 .hero-description { max-width: 540px; font-size: 1rem; line-height: 1.65; margin-bottom: 22px; }
 .status-dot {
   display: inline-block; width: 6px; height: 6px; margin-right: 6px;
@@ -292,7 +313,66 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
 }
 
 /* ==========================================================
-   PROJECT CARDS (GLASSMORPHISM + HORIZONTAL)
+   HERO TITLE — VARIABLE-FONT PRESSURE EFFECT
+   ========================================================== */
+.hero-title {
+  position: relative;
+  margin: 8px 0 22px;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(2.6rem, 11vw, 8rem);
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  perspective: 1200px;
+  transform-style: preserve-3d;
+  user-select: none;
+}
+
+#big-name {
+  display: flex;
+  justify-content: center;
+  font-family: "Roboto Flex", var(--font-heading), sans-serif;
+  font-variation-settings: "wght" 700, "wdth" 100;
+}
+
+/* Variable-font "pressure" lettering: weight + width swell the closer
+   the cursor gets to each letter, instead of the letters moving.
+   Still sits on the frosted glass plate, still translucent/clear fill. */
+.pressure-letter {
+  display: inline-block;
+  color: rgba(121, 11, 19, 0.82);
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55),
+    0 -1px 1px rgba(121, 11, 19, 0.15);
+}
+[data-theme="dark"] .pressure-letter {
+  color: rgba(255, 246, 235, 0.88);
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.12),
+    0 -1px 1px rgba(0, 0, 0, 0.4);
+}
+
+.pressure-letter.pressure-dot {
+  color: rgba(156, 26, 36, 0.85);
+}
+[data-theme="dark"] .pressure-letter.pressure-dot {
+  color: rgba(255, 240, 220, 0.9);
+}
+
+.pressure-space {
+  display: inline-block;
+  width: 0.3em;
+}
+
+/* Fallback when motion-reduced: fixed mid-weight, no live updates */
+html.motion-reduced .pressure-letter {
+  font-variation-settings: "wght" 700, "wdth" 100 !important;
+}
+
+/* ==========================================================
+   PROJECT CARDS
    ========================================================== */
 .project-grid {
   display: flex;
@@ -316,10 +396,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   transform: none !important;
   overflow: visible;
 }
-
-[data-theme="dark"] .project-card {
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-}
+[data-theme="dark"] .project-card { box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); }
 
 .project-info {
   display: flex;
@@ -336,12 +413,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   width: 100%;
   margin-bottom: 24px;
 }
-
-.card-buttons {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
+.card-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
 
 .pill-btn {
   display: inline-flex;
@@ -360,37 +432,14 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   transition: all 0.3s ease;
   white-space: nowrap;
 }
-
-.pill-btn:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--burgundy);
-}
-
-[data-theme="dark"] .pill-btn {
-  background: rgba(255, 240, 220, 0.1);
-  color: var(--ink);
-}
-
-[data-theme="dark"] .pill-btn:hover {
-  border-color: var(--ink);
-}
-
-.pill-btn-secondary {
-  background: transparent;
-}
-
-[data-theme="dark"] .pill-btn-secondary {
-  background: transparent;
-}
-
+.pill-btn:hover { background: var(--glass-bg-hover); border-color: var(--burgundy); }
+[data-theme="dark"] .pill-btn { background: rgba(255, 240, 220, 0.1); color: var(--ink); }
+[data-theme="dark"] .pill-btn:hover { border-color: var(--ink); }
+.pill-btn-secondary { background: transparent; }
+[data-theme="dark"] .pill-btn-secondary { background: transparent; }
 .pill-btn svg { width: 14px; height: 14px; }
 
-.card-number {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--muted);
-  letter-spacing: 0.1em;
-}
+.card-number { font-size: 0.75rem; font-weight: 700; color: var(--muted); letter-spacing: 0.1em; }
 
 .project-info h3 {
   font-size: 2.8rem;
@@ -400,17 +449,9 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   line-height: 1.1;
   letter-spacing: -0.03em;
 }
-
 [data-theme="dark"] .project-info h3 { color: var(--ink); }
-
-.project-info h3 a {
-  transition: opacity 0.2s ease;
-}
-
-.project-info h3 a:hover {
-  opacity: 0.8;
-}
-
+.project-info h3 a { transition: opacity 0.2s ease; }
+.project-info h3 a:hover { opacity: 0.8; }
 .project-info > p {
   color: var(--text-main);
   font-size: 1rem;
@@ -419,13 +460,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   max-width: 90%;
 }
 
-.tag-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 0;
-}
-
+.tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 0; }
 .tag-row span {
   padding: 6px 14px;
   background: rgba(121, 11, 19, 0.05);
@@ -437,11 +472,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-
-[data-theme="dark"] .tag-row span {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-main);
-}
+[data-theme="dark"] .tag-row span { background: rgba(255, 255, 255, 0.05); color: var(--text-main); }
 
 .project-image-container {
   width: 100%;
@@ -454,12 +485,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   cursor: pointer;
 }
 
-.browser-window {
-  background: #000;
-  display: flex;
-  flex-direction: column;
-}
-
+.browser-window { background: #000; display: flex; flex-direction: column; }
 .browser-dots {
   display: flex;
   gap: 8px;
@@ -467,15 +493,10 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   background: #1a1a1a;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
-
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.dot.red { background: #ff5f56; }
+.dot { width: 10px; height: 10px; border-radius: 50%; }
+.dot.red    { background: #ff5f56; }
 .dot.yellow { background: #ffbd2e; }
-.dot.green { background: #27c93f; }
+.dot.green  { background: #27c93f; }
 
 .browser-window img {
   width: 100%;
@@ -486,10 +507,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
   object-position: top;
   transition: transform 0.6s var(--ease);
 }
-
-.project-card:hover .browser-window img {
-  transform: scale(1.03);
-}
+.project-card:hover .browser-window img { transform: scale(1.03); }
 
 /* ==========================================================
    ABOUT BAND
@@ -595,7 +613,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
 .footer-links a:hover { color: var(--burgundy); }
 
 /* ==========================================================
-   PAGE HERO (About / Project pages / Work)
+   PAGE HERO (sub-pages)
    ========================================================== */
 .page-hero {
   padding-top: 150px;
@@ -719,7 +737,7 @@ p  { color: var(--text-main); margin-inline: auto; font-size: 1rem; line-height:
 .compact-contact .contact-inner h2 { margin-bottom: 24px; }
 
 /* ==========================================================
-   SCROLL REVEAL (CSS-based, JS adds .is-visible)
+   SCROLL REVEAL
    ========================================================== */
 html.js .reveal {
   opacity: 0;
@@ -732,27 +750,22 @@ html.js .reveal.is-visible {
 }
 
 /* ==========================================================
-   RESPONSIVE (MOBILE FRIENDLY & PERFORMANCE FIXES)
+   RESPONSIVE
    ========================================================== */
 @media (max-width: 900px) {
   .project-card {
     grid-template-columns: 1fr;
     padding: 30px;
     gap: 30px;
-    
-    /* PERFORMANCE FIX: Disable heavy blur on mobile */
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    /* Use solid colors instead of blurred glass */
-    background: var(--bg-cream); 
-    box-shadow: 0 10px 25px rgba(121, 11, 19, 0.05); /* Lighter shadow */
+    background: var(--bg-cream);
+    box-shadow: 0 10px 25px rgba(121, 11, 19, 0.05);
   }
-  
   [data-theme="dark"] .project-card {
     background: var(--bg-cream-soft);
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
   }
-
   .project-info h3 { font-size: 2.2rem; }
   .project-info > p { max-width: 100%; }
 }
@@ -760,16 +773,13 @@ html.js .reveal.is-visible {
 @media (max-width: 720px) {
   .section-wrap { width: min(100% - 32px, 540px); }
 
-  /* --- FULL SCREEN MOBILE MENU FIX --- */
   .site-header { 
     top: 12px; 
     width: calc(100% - 24px); 
     max-width: 540px; 
-    /* CRITICAL FIX: Remove transform so the fixed menu can break out of this container */
     transform: none !important; 
     left: 12px !important;
   }
-  
   .site-header .header-inner {
     flex-wrap: wrap;
     justify-content: space-between;
@@ -791,9 +801,8 @@ html.js .reveal.is-visible {
     align-items: center;
     gap: 16px;
     padding: 20px;
-    background: var(--bg-cream); /* Solid background covers everything */
-    z-index: 999; /* Below header, above page content */
-    
+    background: var(--bg-cream);
+    z-index: 999;
     opacity: 0;
     visibility: hidden;
     transform: translateY(-20px);
@@ -801,19 +810,10 @@ html.js .reveal.is-visible {
     border: none;
     box-shadow: none;
   }
-  
-  [data-theme="dark"] .site-nav {
-    background: var(--bg-cream-soft);
-  }
-
-  .site-nav.is-open {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-  }
-
+  [data-theme="dark"] .site-nav { background: var(--bg-cream-soft); }
+  .site-nav.is-open { opacity: 1; visibility: visible; transform: translateY(0); }
   .site-nav a { 
-    font-size: 2.2rem; /* Large text */
+    font-size: 2.2rem;
     font-weight: 800;
     padding: 12px 40px;
     border-radius: 99px;
@@ -822,69 +822,40 @@ html.js .reveal.is-visible {
     color: var(--muted);
     transition: all 0.2s ease;
   }
-  
   .site-nav a:hover,
-  .site-nav a.active {
-    color: var(--burgundy);
-    background: rgba(121, 11, 19, 0.08);
-  }
-
+  .site-nav a.active { color: var(--burgundy); background: rgba(121, 11, 19, 0.08); }
   [data-theme="dark"] .site-nav a:hover,
-  [data-theme="dark"] .site-nav a.active {
-    color: var(--ink);
-    background: rgba(255, 240, 220, 0.1);
-  }
+  [data-theme="dark"] .site-nav a.active { color: var(--ink); background: rgba(255, 240, 220, 0.1); }
 
   .header-cta { display: none; }
   .menu-toggle { display: flex; }
 
   .project-card { padding: 20px; gap: 20px; border-radius: 20px; }
   .project-info h3 { font-size: 1.8rem; }
-  
   .card-header { flex-direction: column; align-items: flex-start; gap: 12px; }
   .card-number { display: none; }
-  
   .project-facts { grid-template-columns: 1fr; }
   .identity-grid { grid-template-columns: 1fr; }
-
   .page-hero { padding-top: 130px; padding-bottom: 22px; }
-
   .contact-section { padding-block: 20px 60px; }
   .contact-section::before { inset: 10px 16px; border-radius: 24px; }
   .contact-inner { padding: 56px 20px; }
+
+  /* On mobile, the hero name just scales down with the font-size clamp */
+  .hero-title { font-size: clamp(2.4rem, 14vw, 5rem); letter-spacing: -0.03em; }
 }
 
-/* --- SMALL MOBILE TWEAKS (BUTTONS) --- */
 @media (max-width: 480px) {
   .hero { padding-top: 140px; }
-  
   .project-card { padding: 16px; gap: 16px; }
   .project-info h3 { font-size: 1.6rem; }
-  
-  /* Keep buttons side-by-side, make them small and circular */
-  .card-buttons { 
-    width: 100%; 
-    flex-direction: row; 
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  
+  .card-buttons { width: 100%; flex-direction: row; flex-wrap: wrap; gap: 8px; }
   .pill-btn { 
-    width: auto; 
-    padding: 6px 12px;
-    font-size: 0.65rem;
-    border-radius: 99px;
-    backdrop-filter: none !important; /* Remove blur from buttons too */
+    width: auto; padding: 6px 12px; font-size: 0.65rem;
+    border-radius: 99px; backdrop-filter: none !important;
   }
-
-  .pill-btn svg {
-    width: 12px;
-    height: 12px;
-  }
-  
+  .pill-btn svg { width: 12px; height: 12px; }
   .project-info > p { font-size: 0.95rem; margin-bottom: 20px; }
-  
-  /* Disable will-change on mobile to save RAM */
   .button, .pill-btn, .project-card { will-change: auto !important; }
 }
 
@@ -898,42 +869,33 @@ html.js .reveal.is-visible {
     transition-duration: .01ms !important;
   }
   html.js .reveal { opacity: 1; transform: none; }
+  .hero-spotlight { display: none; }
 }
 
-/* =============================================================================
+/* ==========================================================
    SCROLL-BLUR REVEAL SYSTEM
-   ============================================================================= */
-
+   ========================================================== */
 .reveal-blur {
   opacity: 0;
   filter: blur(var(--reveal-blur, 14px));
   transform: translate3d(0, var(--reveal-rise, 28px), 0);
-
   transition-property: opacity, filter, transform;
   transition-duration: var(--reveal-duration, 850ms);
   transition-timing-function: cubic-bezier(.22, 1, .36, 1);
   transition-delay: var(--reveal-delay, 0ms);
-
   will-change: opacity, filter, transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   -webkit-font-smoothing: antialiased;
   transform-origin: center center;
 }
-
 .reveal-blur.is-visible {
   opacity: 1;
   filter: blur(0px);
   transform: translate3d(0, 0, 0);
 }
-
-.reveal-blur.is-done {
-  will-change: auto;
-}
-
-.reveal-stagger-child {
-  --reveal-delay: calc(var(--i, 0) * var(--reveal-stagger, 90ms));
-}
+.reveal-blur.is-done { will-change: auto; }
+.reveal-stagger-child { --reveal-delay: calc(var(--i, 0) * var(--reveal-stagger, 90ms)); }
 
 .hero-scroll-blur {
   will-change: filter, opacity, transform;
@@ -966,9 +928,5 @@ html.js .reveal.is-visible {
 }
 
 @media print {
-  .reveal-blur {
-    opacity: 1 !important;
-    filter: none !important;
-    transform: none !important;
-  }
+  .reveal-blur { opacity: 1 !important; filter: none !important; transform: none !important; }
 }
